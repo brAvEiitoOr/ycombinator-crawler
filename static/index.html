@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HN Crawler</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: Verdana, Geneva, sans-serif;
+            font-size: 14px;
+            background: #f6f6ef;
+            color: #333;
+        }
+
+        header {
+            background: #ff6600;
+            padding: 8px 20px;
+        }
+        header a {
+            font-weight: bold;
+            color: white;
+            text-decoration: none;
+            font-size: 16px;
+        }
+
+        main {
+            max-width: 1100px;
+            margin: 24px auto;
+            padding: 0 20px;
+        }
+
+        .filter-bar {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 14px 18px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .filter-bar label { font-weight: 600; color: #555; }
+        .filter-bar select,
+        .filter-bar input[type="number"] {
+            padding: 5px 8px;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            font-size: 13px;
+        }
+        .filter-bar input[type="number"] { width: 64px; }
+
+        .btn {
+            padding: 6px 14px;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .btn-primary { background: #ff6600; color: white; }
+        .btn-primary:hover { background: #e05500; }
+        .btn-secondary { background: #ddd; color: #333; }
+        .btn-secondary:hover { background: #ccc; }
+
+        .count { color: #888; margin-bottom: 8px; font-size: 13px; min-height: 18px; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        thead { background: #ff6600; color: white; }
+        th {
+            padding: 10px 14px;
+            text-align: left;
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+            font-weight: 600;
+        }
+        th:hover { background: #e05500; }
+        th.asc::after  { content: " \2191"; }
+        th.desc::after { content: " \2193"; }
+        td { padding: 8px 14px; border-bottom: 1px solid #f0f0e8; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #fffbf0; }
+        td:nth-child(3), td:nth-child(4),
+        th:nth-child(3), th:nth-child(4) { text-align: right; }
+
+        table.loading { opacity: 0.5; pointer-events: none; }
+
+        .error {
+            color: #c00;
+            padding: 12px;
+            background: #fff0f0;
+            border: 1px solid #fcc;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <a href="/">HN Crawler</a>
+</header>
+
+<main>
+    <div class="filter-bar">
+        <label for="op">Filter by title word count:</label>
+        <select id="op">
+            <option value="none">No filter</option>
+            <option value="lt">Less than</option>
+            <option value="lte">At most (&le;)</option>
+            <option value="eq">Equal to</option>
+            <option value="gte">At least (&ge;)</option>
+            <option value="gt">More than</option>
+        </select>
+        <input type="number" id="words" value="5" min="1" max="100" aria-label="Word count">
+        <span style="color:#888">words</span>
+        <button class="btn btn-primary" onclick="applyFilter()">Apply</button>
+        <button class="btn btn-secondary" onclick="resetFilter()">Reset</button>
+    </div>
+
+    <div class="count" id="count"></div>
+
+    <table id="table" aria-label="Hacker News entries">
+        <thead>
+            <tr>
+                <th data-col="rank" class="asc">Rank</th>
+                <th data-col="title">Title</th>
+                <th data-col="points">Points</th>
+                <th data-col="comments">Comments</th>
+            </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</main>
+
+<script>
+    const state = { col: "rank", order: "asc" };
+
+    document.querySelectorAll("thead th").forEach(th => {
+        th.addEventListener("click", () => {
+            const col = th.dataset.col;
+            if (state.col === col) {
+                state.order = state.order === "asc" ? "desc" : "asc";
+            } else {
+                state.col = col;
+                state.order = "asc";
+            }
+            fetchEntries();
+        });
+    });
+
+    function applyFilter() { fetchEntries(); }
+
+    function resetFilter() {
+        document.getElementById("op").value = "none";
+        document.getElementById("words").value = "5";
+        state.col = "rank";
+        state.order = "asc";
+        fetchEntries();
+    }
+
+    async function fetchEntries() {
+        const op    = document.getElementById("op").value;
+        const words = document.getElementById("words").value;
+        const params = new URLSearchParams({ op, words, sort: state.col, order: state.order });
+
+        const table = document.getElementById("table");
+        table.classList.add("loading");
+
+        try {
+            const res = await fetch(`/api/entries?${params}`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            renderEntries(data);
+            updateHeaders();
+        } catch (err) {
+            document.getElementById("count").innerHTML =
+                `<span class="error">Failed to load: ${escHtml(err.message)}</span>`;
+        } finally {
+            table.classList.remove("loading");
+        }
+    }
+
+    function renderEntries(data) {
+        document.getElementById("count").textContent =
+            `Showing ${data.filtered} of ${data.total} entries`;
+
+        document.getElementById("tbody").innerHTML = data.entries.map(e => `
+            <tr>
+                <td>${e.rank}</td>
+                <td>${escHtml(e.title)}</td>
+                <td>${e.points}</td>
+                <td>${e.comments}</td>
+            </tr>
+        `).join("");
+    }
+
+    function updateHeaders() {
+        document.querySelectorAll("thead th").forEach(th => {
+            th.classList.remove("asc", "desc");
+            if (th.dataset.col === state.col) th.classList.add(state.order);
+        });
+    }
+
+    function escHtml(str) {
+        const d = document.createElement("div");
+        d.textContent = str;
+        return d.innerHTML;
+    }
+
+    fetchEntries();
+</script>
+</body>
+</html>
