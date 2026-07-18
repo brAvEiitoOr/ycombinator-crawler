@@ -115,3 +115,82 @@ def test_filters_partition_fixture(parsed_entries):
     all_ranks = {e.rank for e in parsed_entries}
     assert long_ranks & short_ranks == set()
     assert long_ranks | short_ranks == all_ranks
+
+
+# ---------------------------------------------------------------------------
+# filter_by_words
+# ---------------------------------------------------------------------------
+
+from hn_crawler.filters import filter_by_words, sort_entries  # noqa: E402
+
+
+def test_filter_by_words_gt_matches_long_titles(parsed_entries):
+    result = {e.rank for e in filter_by_words(parsed_entries, "gt", 5)}
+    expected = {e.rank for e in filter_long_titles(parsed_entries)}
+    assert result == expected
+
+
+def test_filter_by_words_lte_matches_short_titles(parsed_entries):
+    result = {e.rank for e in filter_by_words(parsed_entries, "lte", 5)}
+    expected = {e.rank for e in filter_short_titles(parsed_entries)}
+    assert result == expected
+
+
+def test_filter_by_words_eq(entries):
+    from hn_crawler.filters import word_count
+    result = filter_by_words(entries, "eq", 5)
+    assert all(word_count(e.title) == 5 for e in result)
+
+
+def test_filter_by_words_none_returns_all(entries):
+    assert len(filter_by_words(entries, "none", 5)) == len(entries)
+
+
+def test_filter_by_words_unknown_op_returns_all(entries):
+    assert len(filter_by_words(entries, "invalid", 5)) == len(entries)
+
+
+def test_filter_by_words_lt(entries):
+    from hn_crawler.filters import word_count
+    result = filter_by_words(entries, "lt", 5)
+    assert all(word_count(e.title) < 5 for e in result)
+
+
+def test_filter_by_words_gte(entries):
+    from hn_crawler.filters import word_count
+    result = filter_by_words(entries, "gte", 5)
+    assert all(word_count(e.title) >= 5 for e in result)
+
+
+# ---------------------------------------------------------------------------
+# sort_entries
+# ---------------------------------------------------------------------------
+
+def test_sort_by_comments_desc(entries):
+    result = sort_entries(entries, "comments", "desc")
+    comments = [e.comments for e in result]
+    assert comments == sorted(comments, reverse=True)
+
+
+def test_sort_by_points_asc(entries):
+    result = sort_entries(entries, "points", "asc")
+    points = [e.points for e in result]
+    assert points == sorted(points)
+
+
+def test_sort_by_title_asc(entries):
+    result = sort_entries(entries, "title", "asc")
+    titles = [e.title.lower() for e in result]
+    assert titles == sorted(titles)
+
+
+def test_sort_by_rank_asc(entries):
+    result = sort_entries(entries, "rank", "asc")
+    ranks = [e.rank for e in result]
+    assert ranks == sorted(ranks)
+
+
+def test_sort_unknown_column_falls_back_to_rank(entries):
+    result = sort_entries(entries, "unknown", "asc")
+    ranks = [e.rank for e in result]
+    assert ranks == sorted(ranks)
