@@ -13,6 +13,8 @@ Requires Python 3.10+.
 
 ## Usage
 
+### CLI
+
 ```bash
 python main.py                  # fetch 30 entries, no filter
 python main.py --filter long    # titles >5 words, sorted by comments desc
@@ -21,7 +23,26 @@ python main.py --filter short   # titles <=5 words, sorted by points desc
 
 Output format: `rank. [Xpts | Yc] Title`
 
-Every run appends one row to `usage.db` (created on first run).
+### Web server
+
+```bash
+uvicorn api:app --reload
+```
+
+Open http://localhost:8000 — interactive table with sortable columns and word-count filter.
+
+API docs at http://localhost:8000/docs.
+
+**`GET /api/entries`** query params:
+
+| Param | Values | Default |
+|---|---|---|
+| `op` | `lt \| lte \| eq \| gte \| gt \| none` | `none` |
+| `words` | integer ≥ 1 | `5` |
+| `sort` | `rank \| title \| points \| comments` | `rank` |
+| `order` | `asc \| desc` | `asc` |
+
+Every request appends one row to `usage.db` (created on first run).
 
 ## Tests
 
