@@ -1,0 +1,49 @@
+# HN Crawler
+
+Scrapes the first 30 entries from [Hacker News](https://news.ycombinator.com/) and filters them by title length.
+
+## Setup
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Requires Python 3.10+.
+
+## Usage
+
+```bash
+python main.py                  # fetch 30 entries, no filter
+python main.py --filter long    # titles >5 words, sorted by comments desc
+python main.py --filter short   # titles <=5 words, sorted by points desc
+```
+
+Output format: `rank. [Xpts | Yc] Title`
+
+Every run appends one row to `usage.db` (created on first run).
+
+## Tests
+
+```bash
+pytest
+```
+
+Tests are fully offline — no network calls. A synthetic 30-entry HTML fixture covers parsing,
+filtering, and storage.
+
+## Design
+
+| Module | Responsibility |
+|---|---|
+| `hn_crawler/crawler.py` | `HNEntry` dataclass + `fetch_entries()` + `parse()` |
+| `hn_crawler/filters.py` | `word_count()`, `filter_long_titles()`, `filter_short_titles()` |
+| `hn_crawler/storage.py` | SQLite usage log, lazy init |
+| `main.py` | CLI (`--filter long\|short`) |
+
+**Word count rule**: split on spaces, skip tokens with no alphanumeric chars.
+`"This is - a self-explained example"` → 5 words (`"-"` excluded, `"self-explained"` = 1 word).
+
+**Storage schema**: `usage_log(id, requested_at, filter_applied, entries_returned, crawl_url, crawl_duration_ms)`
+
+`crawl_duration_ms` tracks network fetch time per run (filter computation is O(n) and negligible).
