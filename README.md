@@ -58,9 +58,11 @@ filtering, and storage.
 | Module | Responsibility |
 |---|---|
 | `hn_crawler/crawler.py` | `HNEntry` dataclass + `fetch_entries()` + `parse()` |
-| `hn_crawler/filters.py` | `word_count()`, `filter_long_titles()`, `filter_short_titles()` |
+| `hn_crawler/filters.py` | `word_count()`, `filter_long_titles()`, `filter_short_titles()`, `filter_by_words()`, `sort_entries()` |
 | `hn_crawler/storage.py` | SQLite usage log, lazy init |
 | `main.py` | CLI (`--filter long\|short`) |
+| `api.py` | FastAPI app — `GET /api/entries`, 5-min in-memory cache |
+| `static/index.html` | Vanilla JS frontend — sortable table, word-count filter |
 
 **Word count rule**: split on spaces, skip tokens with no alphanumeric chars.
 `"This is - a self-explained example"` → 5 words (`"-"` excluded, `"self-explained"` = 1 word).
