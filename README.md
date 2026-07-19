@@ -11,6 +11,20 @@ pip install -r requirements.txt
 
 Requires Python 3.10+.
 
+## Configuration
+
+Copy `.env.example` to `.env` and adjust as needed:
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Default | Description |
+|---|---|---|
+| `HN_URL` | `https://news.ycombinator.com/` | URL to crawl |
+| `CACHE_TTL` | `300` | Entry cache lifetime in seconds (web server only) |
+| `HN_DB_PATH` | `usage.db` | SQLite database file path (web server only) |
+
 ## Usage
 
 ### CLI
@@ -26,7 +40,7 @@ Output format: `rank. [Xpts | Yc] Title`
 ### Web server
 
 ```bash
-uvicorn api:app --reload
+uvicorn api:app --env-file .env --reload
 ```
 
 Open http://localhost:8000 — interactive table with sortable columns and word-count filter.
