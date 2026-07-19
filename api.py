@@ -11,7 +11,8 @@ from hn_crawler.filters import filter_by_words, sort_entries
 
 app = FastAPI(title="HN Crawler API", description="Scrapes and filters Hacker News entries.")
 
-_CACHE_TTL = 300  # seconds
+_CRAWL_URL = os.getenv("HN_URL", HN_URL)
+_CACHE_TTL = int(os.getenv("CACHE_TTL", "300"))
 _cache: dict = {"entries": None, "expires_at": 0.0, "crawl_duration_ms": 0}
 
 
@@ -19,7 +20,7 @@ def _get_entries() -> tuple[list[HNEntry], int]:
     now = time.monotonic()
     if _cache["entries"] is None or now >= _cache["expires_at"]:
         t0 = time.monotonic()
-        _cache["entries"] = fetch_entries()
+        _cache["entries"] = fetch_entries(_CRAWL_URL)
         _cache["crawl_duration_ms"] = int((time.monotonic() - t0) * 1000)
         _cache["expires_at"] = time.monotonic() + _CACHE_TTL
     return _cache["entries"], _cache["crawl_duration_ms"]
@@ -44,7 +45,7 @@ def get_entries(
     log_request(
         filter_applied=f"{op}:{words}:{sort}:{order}",
         entries_returned=len(result),
-        crawl_url=HN_URL,
+        crawl_url=_CRAWL_URL,
         crawl_duration_ms=crawl_duration_ms,
         db_path=os.getenv("HN_DB_PATH", "usage.db"),
     )
